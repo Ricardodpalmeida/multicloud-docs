@@ -29,7 +29,7 @@ Gaps:     None for the documented timeout limits.
 
 ## Quick navigation
 
-[How it works](#how-it-works) · [Install](#install) · [Server access](#connect-the-servers) · [Package contents](#what-is-inside) · [Release notes](CHANGELOG.md)
+[How it works](#how-it-works) · [Install](#install) · [Server access](#connect-the-servers) · [Vendor setup notes](references/setup.md) · [Package contents](#what-is-inside) · [Release notes](CHANGELOG.md)
 
 ## How it works
 

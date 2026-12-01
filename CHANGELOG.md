@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6 (2026-12-01)
+
+- Documentation only: Add a direct README link to vendor-specific setup notes. Include the existing repository badge in the registry README. Agent instructions, code, operational references, tests, templates, dependencies and configuration are unchanged.
+
 ## 1.0.4 (2026-11-16)
 
 - Documentation only: Add concise README navigation to the workflow, installation, server access, package contents and release history. Agent instructions, code, operational references, examples, templates, dependencies and configuration are unchanged.
