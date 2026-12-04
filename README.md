@@ -10,6 +10,10 @@
   <img alt="API key only for Google" src="https://img.shields.io/badge/API%20key-only%20for%20Google-6B7280?style=flat-square">
 </p>
 
+<p align="center">
+  <a href="#quick-start">Quick start</a> · <a href="#how-it-works">How it works</a> · <a href="#connect-the-servers">Server access</a> · <a href="references/setup.md">Vendor setup notes</a> · <a href="#what-is-inside">Package contents</a> · <a href="CHANGELOG.md">Release notes</a>
+</p>
+
 [![M8ven Score](https://m8ven.ai/badge/mcp/ricardodpalmeida-multicloud-docs-j13oz7?v=ba45f8cffdbe450d9c2565d8aabaf17c)](https://m8ven.ai/mcp/ricardodpalmeida-multicloud-docs-j13oz7?s=readme)
 
 Models answer cloud questions from training data, while service limits, SDK versions and API shapes change. **Multi-cloud Docs** grounds cloud and AI answers in each vendor's official documentation and cites the pages used. It covers Microsoft, AWS, Google, Cloudflare, OpenAI and Anthropic. Connected native tools take precedence; other access uses an available MCP client or official-domain web tools. Google requires authentication.
@@ -27,9 +31,19 @@ Status:   The cited page does not label these limits as preview.
 Gaps:     None for the documented timeout limits.
 ```
 
-## Quick navigation
+## Quick start
 
-[How it works](#how-it-works) · [Install](#install) · [Server access](#connect-the-servers) · [Vendor setup notes](references/setup.md) · [Package contents](#what-is-inside) · [Release notes](CHANGELOG.md)
+```bash
+npx skills add Ricardodpalmeida/multicloud-docs
+```
+
+The [skills CLI](https://github.com/vercel-labs/skills) installs it for Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and other agents that read Agent Skills. On OpenClaw:
+
+```bash
+openclaw skills install @ricardodpalmeida/multicloud-docs-mcp --global
+```
+
+No API key is needed except for Google. Then ask a cloud question, for example "what is the maximum Lambda timeout?". Manual installs and server access are under [Install](#install).
 
 ## How it works
 
@@ -126,5 +140,5 @@ More skills by the same author:
 | [Excalidraw Diagrams](https://github.com/Ricardodpalmeida/openclaw-excalidraw-diagrams) | Draw clean, hand-drawn Excalidraw diagrams for Obsidian or excalidraw.com |
 | [Book Capture for Obsidian](https://github.com/Ricardodpalmeida/book-capture-obsidian-skill) | Turn photos, ISBNs or Goodreads exports into Obsidian book notes |
 | [Microsoft Learn MCP](https://github.com/Ricardodpalmeida/openclaw-mslearn-mcp) | Ground Microsoft answers in current Learn docs and code samples |
-| [Self-Improvement Memory](https://github.com/Ricardodpalmeida/self-improvement-memory) | Record attempts and check outcomes across sessions |
+| [Self-Improvement Memory](https://github.com/Ricardodpalmeida/self-improvement-memory) | Remember what your agents tried, why, and whether it worked |
 | [LadybugDB openCypher](https://clawhub.ai/ricardodpalmeida/skills/ladybug-opencypher-updated) | Work with LadybugDB property graphs using openCypher and Python |
