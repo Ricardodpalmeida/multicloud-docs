@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Use connected tools or an available MCP client instead of assuming stateless HTTP. Document initialization/session recovery and complete JSON/SSE decoding before selecting evidence.
+- Follow live tool schemas, broaden Google official-domain fallback and reconcile documentation by version, deployment, region and SKU. Report deprecated or unstated status and search gaps without inferring lack of support.
+- Allow natural answers with citations and gaps; clarify selection beside Microsoft Learn MCP. Add developer-only offline checks and a manual public endpoint smoke recipe.
+
 ## 1.0.6 (2026-12-01)
 
 - Documentation only: Add a direct README link to vendor-specific setup notes. Include the existing repository badge in the registry README. Agent instructions, code, operational references, tests, templates, dependencies and configuration are unchanged.

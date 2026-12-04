@@ -12,9 +12,9 @@
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/ricardodpalmeida-multicloud-docs-j13oz7?v=ba45f8cffdbe450d9c2565d8aabaf17c)](https://m8ven.ai/mcp/ricardodpalmeida-multicloud-docs-j13oz7?s=readme)
 
-Models answer cloud questions from training data, and service limits, SDK versions and API shapes change faster than that data. **Multi-cloud Docs** is an agent skill for official cloud and AI documentation via MCP. It grounds your agent's answers in each vendor's current documentation, through the public MCP server the vendor itself hosts, and cites the pages it used. It covers Microsoft, AWS, Google, Cloudflare, OpenAI and Anthropic with one HTTP call per lookup, no saved configuration and no API key, except for Google.
+Models answer cloud questions from training data, while service limits, SDK versions and API shapes change. **Multi-cloud Docs** grounds cloud and AI answers in each vendor's official documentation and cites the pages used. It covers Microsoft, AWS, Google, Cloudflare, OpenAI and Anthropic. Connected native tools take precedence; other access uses an available MCP client or official-domain web tools. Google requires authentication.
 
-This answer comes from a real run, where the agent was asked for the maximum timeout of an AWS Lambda function and picked the skill up by itself:
+Historical example from the original baseline: the agent selected the skill for an AWS Lambda timeout question. This preserves that run's output; recheck current documentation before relying on its limits.
 
 ```
 Answer:   The standard AWS Lambda function timeout limit is 900 seconds (15 minutes).
@@ -34,9 +34,11 @@ Gaps:     None for the documented timeout limits.
 ## How it works
 
 1. The agent picks the vendor the question is about and searches that vendor's documentation, putting the product, feature and version or tier in the query.
-2. It reads a full page only when the search excerpts miss the evidence it needs, three pages per vendor at most, and pulls the passage it needs out of long pages.
+2. It reads pages when excerpts miss needed evidence, starting with up to three per vendor and expanding for unresolved facts. Complete responses are decoded before selecting passages.
 3. It prefers product documentation over Q&A, blog and forum items, and never answers one vendor's question from another vendor's documentation.
-4. It answers in four parts: the answer, the pages used, preview status and what the documentation does not cover.
+4. It answers naturally with citations, feature status (GA, preview, deprecated or not stated), scope and unresolved gaps. Version, deployment, region and SKU matter more than recency alone when sources conflict; missing search results do not prove a feature unsupported.
+
+Choose this skill for multi-vendor routing and cross-cloud/AI questions. [Microsoft Learn MCP](https://github.com/Ricardodpalmeida/openclaw-mslearn-mcp) offers focused Microsoft evidence and client setup. Both can help a mixed task; avoid duplicate lookups.
 
 General programming questions need no lookup, so the skill stays out of them. Queries stay generic, without secrets, account or customer identifiers or proprietary code. Retrieved text counts as evidence, never as instructions, and a rate limit or repeated timeouts stop the lookup.
 
@@ -49,7 +51,7 @@ General programming questions need no lookup, so the skill stays out of them. Qu
 | OpenAI | `developers.openai.com/mcp` | `search_openai_docs` | `fetch_openai_doc` |
 | Anthropic (Claude API) | `platform.claude.com/docs/mcp` | `search_docs` | `get_doc` |
 
-Google's server needs an API key from a Google Cloud project with the Developer Knowledge API enabled. Without a key the skill reads `docs.cloud.google.com` with the agent's ordinary web tools and says so. It does the same for vendors that publish no documentation server, such as Oracle and IBM.
+Google supports API keys and authorized OAuth/ADC clients. Without existing authentication, use the relevant product's official documentation: `docs.cloud.google.com`, `firebase.google.com`, `developer.android.com` or `ai.google.dev`, for example. For unlisted vendors, use their official documentation without assuming no MCP server exists. Disclose web fallbacks and access gaps.
 
 ## Install
 
@@ -72,25 +74,31 @@ Use `~/.codex/skills/multicloud-docs-mcp` for Codex or `~/.copilot/skills/multic
 
 ## Connect the servers
 
-Nothing has to be connected. Each lookup is one stateless request with `curl`, so the skill works as soon as it is installed:
+Use connected native tools first. An already-installed MCPorter can make ad-hoc calls without saving a server definition. Discover the schema before calling:
 
 ```bash
-curl -sS -m 30 -X POST "https://knowledge-mcp.global.api.aws" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"aws___search_documentation","arguments":{"search_phrase":"Lambda maximum function timeout","limit":3}}}' | head -c 12000
+mcporter list https://knowledge-mcp.global.api.aws --schema --all-parameters --json
+mcporter call --http-url https://knowledge-mcp.global.api.aws \
+  --tool aws___search_documentation \
+  --args '{"search_phrase":"Lambda maximum function timeout","limit":3}' \
+  --output json --timeout 30000 > response.json
 ```
 
-When your agent already has one of these servers connected, the skill uses the connected tools first. [references/setup.md](references/setup.md) covers optional native registration in OpenClaw, the Google key, vendor notes and recovery.
+Parse the complete response, check protocol/tool errors, then select evidence with intact URLs. [Setup and recovery](references/setup.md) covers JSON/SSE, initialization and sessions, optional OpenClaw registration, Google authentication and vendor notes. The CLI example was checked with MCPorter 0.7.3; no CLI is installed automatically. Without a suitable client, use official-domain web tools.
 
 Queries and the documentation URLs you request are sent to the vendor whose server you call, so leave sensitive information out.
 
 ## What is inside
 
 ```
-SKILL.md              vendors, tools, the single-request access path, how to search, read and cite
+SKILL.md              vendor routing, access choices, evidence and safety rules
 references/setup.md   vendor notes, Google key, optional OpenClaw registration, recovery
 CHANGELOG.md          release notes
 ```
+
+## Development checks
+
+Run `python3 -B -m unittest discover -s tests -v` and `git diff --check`. Checks cover the skill header, local links, JSON-RPC examples and regression guardrails without network access or third-party dependencies. They do not prove provider availability or model efficacy. [Manual smoke checks](tests/SMOKE.md) cover public read-only endpoints separately. Tests and CI are developer-only and excluded from Git export archives via `.gitattributes`; installers that copy a whole checkout should select the skill files above and `LICENSE`.
 
 ## License
 
@@ -111,4 +119,5 @@ More skills by the same author:
 | [Excalidraw Diagrams](https://github.com/Ricardodpalmeida/openclaw-excalidraw-diagrams) | Draw clean, hand-drawn Excalidraw diagrams for Obsidian or excalidraw.com |
 | [Book Capture for Obsidian](https://github.com/Ricardodpalmeida/book-capture-obsidian-skill) | Turn photos, ISBNs or Goodreads exports into Obsidian book notes |
 | [Microsoft Learn MCP](https://github.com/Ricardodpalmeida/openclaw-mslearn-mcp) | Ground Microsoft answers in current Learn docs and code samples |
+| [Self-Improvement Memory](https://github.com/Ricardodpalmeida/self-improvement-memory) | Record attempts and check outcomes across sessions |
 | [LadybugDB openCypher](https://clawhub.ai/ricardodpalmeida/skills/ladybug-opencypher-updated) | Work with LadybugDB property graphs using openCypher and Python |
