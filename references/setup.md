@@ -2,9 +2,20 @@
 
 Use the [main workflow](../SKILL.md) with connected native tools first. The original 2026-11-15 baseline is historical evidence, not a guarantee of current schemas or stateless behavior.
 
+## Bundled helper
+
+`scripts/mcp_call.py` needs only Python 3.8+. It runs `initialize`, `notifications/initialized` and one `tools/list` or `tools/call`, sends the negotiated `MCP-Protocol-Version` and any `Mcp-Session-Id`, reads the complete JSON or SSE body, matches the response ID and prints the decoded result as JSON. It exits 1 on HTTP, protocol or tool errors and never prints session IDs or saves anything:
+
+```bash
+python3 scripts/mcp_call.py https://knowledge-mcp.global.api.aws --list
+python3 scripts/mcp_call.py https://knowledge-mcp.global.api.aws aws___search_documentation '{"search_phrase":"Lambda maximum function timeout","limit":3}'
+```
+
+Each run is a fresh session; it does not resume expired ones. Google's server lists tools without a key but refuses tool calls (HTTP 403) without one. If `GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY` is set, the helper sends it as `X-Goog-Api-Key`, only over HTTPS and only to `developerknowledge.googleapis.com`; otherwise use an authenticated client or the official-domain fallback there. Checked live on 2026-12-04 with search, read and `--list` calls against Microsoft, AWS, Cloudflare, OpenAI and Anthropic, and `--list` against Google.
+
 ## Optional client and response handling
 
-Use an existing client that supports Streamable HTTP, such as your agent's native MCP connection or [MCPorter](https://github.com/steipete/mcporter/blob/main/docs/adhoc.md). No CLI installation or persistent registration is required by this skill. If none is available, use ordinary official-domain web tools and disclose that gap.
+Use an existing client that supports Streamable HTTP, such as your agent's native MCP connection or [MCPorter](https://github.com/steipete/mcporter/blob/main/docs/adhoc.md). No CLI installation or persistent registration is required by this skill. If neither a client nor the helper works, use ordinary official-domain web tools and disclose that gap.
 
 For an already-installed MCPorter, this ad-hoc example discovers the live schema before searching (CLI flags checked with 0.7.3; see its installed help for other versions):
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `scripts/mcp_call.py`, a standard-library helper that performs initialization, session and JSON/SSE handling for one lookup, so the skill works without an MCP client again. It sends `GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY`, when set, only to Google's HTTPS endpoint. Offline protocol tests cover sessions, SSE, errors and key scoping.
 - Use connected tools or an available MCP client instead of assuming stateless HTTP. Document initialization/session recovery and complete JSON/SSE decoding before selecting evidence.
 - Follow live tool schemas, broaden Google official-domain fallback and reconcile documentation by version, deployment, region and SKU. Report deprecated or unstated status and search gaps without inferring lack of support.
 - Allow natural answers with citations and gaps; clarify selection beside Microsoft Learn MCP. Add developer-only offline checks and a manual public endpoint smoke recipe.

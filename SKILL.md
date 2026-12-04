@@ -29,7 +29,7 @@ Also available: `aws___get_regional_availability` `{resource_type, regions, filt
 
 ## Access
 
-Use connected native tools first. Otherwise use an available Streamable HTTP MCP client; see [setup and recovery](references/setup.md) for tested optional client examples. Do not auto-install a CLI or change persistent configuration for a lookup. Without a suitable client, use official-domain web tools and disclose the fallback.
+Use connected native tools first. Otherwise, from this skill's folder run `python3 scripts/mcp_call.py <endpoint> --list` to read the live schema, then `python3 scripts/mcp_call.py <endpoint> <tool> '<json arguments>'` (standard library only; it handles initialization, sessions and JSON/SSE and prints the complete result as JSON), or use another available Streamable HTTP client; see [setup and recovery](references/setup.md). Do not auto-install a CLI or change persistent configuration for a lookup. If neither works, use official-domain web tools and disclose the fallback.
 
 The table abbreviates arguments; discover `tools/list` and follow each tool's live schema (AWS search uses `search_phrase`, reads use `requests`; neither uses `query`). Servers may require initialization and sessions. Let the client handle JSON/SSE and consume the complete response before selecting bounded evidence; reject protocol/tool errors. Keep intact citations and passages, noting omissions. Refine searches or use supported pagination/anchors when evidence is missing; never slice raw transport bytes.
 

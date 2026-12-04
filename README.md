@@ -74,7 +74,13 @@ Use `~/.codex/skills/multicloud-docs-mcp` for Codex or `~/.copilot/skills/multic
 
 ## Connect the servers
 
-Use connected native tools first. An already-installed MCPorter can make ad-hoc calls without saving a server definition. Discover the schema before calling:
+Use connected native tools first. Otherwise the bundled `scripts/mcp_call.py` (Python standard library only) makes one complete, session-aware call:
+
+```bash
+python3 scripts/mcp_call.py https://knowledge-mcp.global.api.aws aws___search_documentation '{"search_phrase":"Lambda maximum function timeout","limit":3}'
+```
+
+An already-installed MCPorter can also make ad-hoc calls without saving a server definition. Discover the schema before calling:
 
 ```bash
 mcporter list https://knowledge-mcp.global.api.aws --schema --all-parameters --json
@@ -92,6 +98,7 @@ Queries and the documentation URLs you request are sent to the vendor whose serv
 
 ```
 SKILL.md              vendor routing, access choices, evidence and safety rules
+scripts/mcp_call.py   one read-only MCP lookup over Streamable HTTP, standard library only
 references/setup.md   vendor notes, Google key, optional OpenClaw registration, recovery
 CHANGELOG.md          release notes
 ```
