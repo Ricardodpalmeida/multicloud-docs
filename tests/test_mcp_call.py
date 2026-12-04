@@ -17,6 +17,7 @@ spec.loader.exec_module(mcp_call)
 class FakeServer(BaseHTTPRequestHandler):
     mode = "json"
     seen = []
+    redirect_to = ""
 
     def log_message(self, *args):
         pass
@@ -28,6 +29,11 @@ class FakeServer(BaseHTTPRequestHandler):
             return self._reply(message, {"protocolVersion": "2025-03-26", "capabilities": {}}, session="s-1")
         if "id" not in message:
             self.send_response(202)
+            self.end_headers()
+            return None
+        if self.mode == "redirect":
+            self.send_response(302)
+            self.send_header("Location", FakeServer.redirect_to)
             self.end_headers()
             return None
         if self.mode == "http400":
@@ -58,6 +64,21 @@ class FakeServer(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
         return None
+
+
+class Recorder(BaseHTTPRequestHandler):
+    """A second origin: any request reaching it is a leak."""
+    seen = []
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        Recorder.seen.append((self.command, self.path, dict(self.headers)))
+        self.send_response(200)
+        self.end_headers()
+
+    do_POST = do_GET
 
 
 class McpCallTests(unittest.TestCase):
@@ -99,6 +120,9 @@ class McpCallTests(unittest.TestCase):
             self.assertEqual(mcp_call._auth_headers(google), {"X-Goog-Api-Key": "k-1"})
             for url in ("http://developerknowledge.googleapis.com/mcp",
                         "https://developerknowledge.googleapis.com.example.net/mcp",
+                        "https://developerknowledge.googleapis.com:8443/mcp",
+                        "https://user:pw@developerknowledge.googleapis.com/mcp",
+                        "https://developerknowledge.googleapis.com:bad/mcp",
                         "https://knowledge-mcp.global.api.aws", self.url):
                 self.assertEqual(mcp_call._auth_headers(url), {}, url)
             self.call("json")
@@ -111,6 +135,22 @@ class McpCallTests(unittest.TestCase):
         with mock.patch.object(mcp_call, "_auth_headers", return_value={"X-Goog-Api-Key": "k-1"}):
             self.call("json")
         self.assertEqual([headers.get("x-goog-api-key") for _, headers in FakeServer.seen], ["k-1"] * 3)
+
+    def test_redirects_are_refused_and_carry_nothing(self):
+        other = ThreadingHTTPServer(("127.0.0.1", 0), Recorder)
+        threading.Thread(target=other.serve_forever, daemon=True).start()
+        Recorder.seen = []
+        FakeServer.redirect_to = f"http://127.0.0.1:{other.server_port}/steal"
+        try:
+            with mock.patch.object(mcp_call, "_auth_headers", return_value={"X-Goog-Api-Key": "k-1"}):
+                with self.assertRaisesRegex(mcp_call.McpError, "HTTP 302 \\(redirects are not followed\\)"):
+                    self.call("redirect")
+        finally:
+            other.shutdown()
+            other.server_close()
+        self.assertEqual(Recorder.seen, [])
+        self.assertEqual([method for method, _ in FakeServer.seen],
+                         ["initialize", "notifications/initialized", "tools/call"])
 
     def test_cli_rejects_non_object_arguments(self):
         self.assertEqual(mcp_call.main(["mcp_call.py", self.url, "search", "[1]"]), 2)

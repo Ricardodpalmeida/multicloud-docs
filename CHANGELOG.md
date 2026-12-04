@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (unreleased)
+
+- Security: `scripts/mcp_call.py` no longer follows HTTP redirects. Python's urllib copied every request header, including `X-Goog-Api-Key` and `Mcp-Session-Id`, onto the redirected request, to any host. A redirect is now reported as an HTTP error. The Google key is sent only to the exact origin `https://developerknowledge.googleapis.com` (default port, no user info). Regression tests prove a redirect reaches no other server.
+
 ## 1.1.0 (2026-12-04)
 
 - Add `scripts/mcp_call.py`, a standard-library helper that performs initialization, session and JSON/SSE handling for one lookup, so the skill works without an MCP client again. It sends `GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY`, when set, only to Google's HTTPS endpoint. Offline protocol tests cover sessions, SSE, errors and key scoping.

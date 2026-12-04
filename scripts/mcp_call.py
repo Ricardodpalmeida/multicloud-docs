@@ -12,7 +12,9 @@ Session IDs are never printed. Nothing is installed or saved.
 
 Google's Developer Knowledge server needs an API key for tool calls. Set
 GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY and it is sent only as X-Goog-Api-Key, only
-over HTTPS and only to that host, never in the URL or output.
+to https://developerknowledge.googleapis.com (default port, no user info), never
+in the URL or output. Redirects are never followed, so neither the key nor the
+session ID can reach another URL; a redirect is reported as an HTTP error.
 """
 import json
 import os
@@ -23,12 +25,22 @@ import urllib.request
 
 PROTOCOL = "2025-06-18"
 TIMEOUT_SECONDS = 30
-# Exact host -> (header, environment variable). Keys never go to any other host.
+# Exact HTTPS host -> (header, environment variable). Keys never go to any other origin.
 API_KEYS = {"developerknowledge.googleapis.com": ("X-Goog-Api-Key", "GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY")}
 
 
 class McpError(Exception):
     pass
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    # urllib copies request headers onto the redirected request, to any host.
+    # Returning None makes every 3xx an HTTPError instead.
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def _post(url, message, headers):
@@ -40,13 +52,14 @@ def _post(url, message, headers):
         **headers,
     })
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        with _OPENER.open(request, timeout=TIMEOUT_SECONDS) as response:
             body = response.read().decode("utf-8")  # the complete body, never sliced
             kind = response.headers.get("Content-Type", "")
             session = response.headers.get("Mcp-Session-Id")
     except urllib.error.HTTPError as error:
         error.close()
-        raise McpError(f"{message.get('method')}: HTTP {error.code}") from None
+        note = " (redirects are not followed)" if 300 <= error.code < 400 else ""
+        raise McpError(f"{message.get('method')}: HTTP {error.code}{note}") from None
     if "id" not in message:
         return None, session
     if kind.startswith("text/event-stream"):
@@ -73,7 +86,12 @@ def _result(reply, method):
 
 def _auth_headers(url):
     parts = urllib.parse.urlsplit(url)
-    if parts.scheme != "https" or parts.hostname not in API_KEYS:
+    try:
+        port = parts.port
+    except ValueError:
+        return {}
+    if (parts.scheme != "https" or parts.hostname not in API_KEYS or port not in (None, 443)
+            or parts.username is not None or parts.password is not None):
         return {}
     header, variable = API_KEYS[parts.hostname]
     key = os.environ.get(variable, "").strip()
