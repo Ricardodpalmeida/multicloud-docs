@@ -49,14 +49,16 @@ Google key: in a Google Cloud project, enable the Developer Knowledge API and re
 
 ## OpenClaw native MCP (optional)
 
-Registration is optional: it gives agents typed tools in place of a shell call, and the skill uses connected tools first when they exist. Confirm the installed OpenClaw version first; its [registry documentation](https://docs.openclaw.ai/cli/mcp/registry) governs Gateway ownership. Current CLI mutations and live probes require a stopped local Gateway; do not stop a Gateway merely for a lookup.
+Registration is optional: it gives agents typed tools in place of a shell call, and the skill uses connected tools first when they exist. Confirm the installed OpenClaw version first; its [registry documentation](https://docs.openclaw.ai/cli/mcp/registry) governs Gateway ownership. The documentation checked on 2026-12-04 permits saved mutations (`add`, `set`, `configure`, `tools`, `unset`) through a running Gateway; `add` needs `--no-probe` in that case. These save definitions, not proof of connectivity. Older installed versions may differ.
 
 ```bash
-openclaw mcp add aws-docs --url https://knowledge-mcp.global.api.aws --transport streamable-http \
+openclaw mcp add aws-docs --url https://knowledge-mcp.global.api.aws --transport streamable-http --no-probe \
   --include 'aws___search_documentation,aws___read_documentation,aws___get_regional_availability'
 openclaw mcp set google-docs '{"url":"https://developerknowledge.googleapis.com/mcp","transport":"streamable-http","headers":{"X-Goog-Api-Key":"${GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY}"},"toolFilter":{"include":["search_documents","get_documents"]}}'
-openclaw mcp doctor aws-docs --probe
+openclaw mcp doctor aws-docs
 ```
+
+`doctor` without `--probe` is a static check available while the Gateway runs. Live `probe`, `doctor --probe`, `configure --probe` and the default probe during `add` remain offline-only under the checked documentation. Do not stop a Gateway merely for a lookup; use connected tools, an available client or official-domain web tools instead.
 
 Use explicit Streamable HTTP; without it OpenClaw assumes SSE. Keep an include filter so only search and read tools are exposed. Remove with `openclaw mcp unset <name>`. Do not reset unrelated configuration.
 

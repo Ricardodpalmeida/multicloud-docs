@@ -98,7 +98,7 @@ CHANGELOG.md          release notes
 
 ## Development checks
 
-Run `python3 -B -m unittest discover -s tests -v` and `git diff --check`. Checks cover the skill header, local links, JSON-RPC examples and regression guardrails without network access or third-party dependencies. They do not prove provider availability or model efficacy. [Manual smoke checks](tests/SMOKE.md) cover public read-only endpoints separately. Tests and CI are developer-only and excluded from Git export archives via `.gitattributes`; installers that copy a whole checkout should select the skill files above and `LICENSE`.
+Run `python3 -B -m unittest discover -s tests -v` and `git diff --check`. Checks cover the skill header, local links, JSON-RPC examples and regression guardrails without network access or third-party dependencies. They do not prove provider availability or model efficacy. [Manual smoke checks](https://github.com/Ricardodpalmeida/multicloud-docs/blob/main/tests/SMOKE.md) cover public read-only endpoints separately. Tests and CI are developer-only and excluded from Git export archives via `.gitattributes`; installers that copy a whole checkout should select the skill files above and `LICENSE`.
 
 ## License
 

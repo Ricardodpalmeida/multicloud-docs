@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 import io
+import posixpath
 import subprocess
 import tarfile
 import unittest
@@ -83,6 +84,15 @@ class DocumentationTests(unittest.TestCase):
         raw = subprocess.check_output(['git', 'archive', '--worktree-attributes', 'HEAD'], cwd=ROOT)
         with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
             names = archive.getnames()
+            for member in archive.getmembers():
+                if not member.isfile() or not member.name.endswith('.md'):
+                    continue
+                text = archive.extractfile(member).read().decode('utf-8')
+                for target in re.findall(r'(?<!!)\[[^]\n]+\]\(([^)]+)\)', text):
+                    if '://' not in target and not target.startswith('#'):
+                        resolved = posixpath.normpath(posixpath.join(
+                            posixpath.dirname(member.name), target.split('#')[0]))
+                        self.assertIn(resolved, names, (member.name, target))
         self.assertIn('SKILL.md', names)
         self.assertIn('LICENSE', names)
         self.assertFalse(any(n.startswith(('tests', '.github')) for n in names))
