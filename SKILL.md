@@ -27,9 +27,15 @@ Route cloud/AI documentation questions by vendor; general programming needs no l
 
 Also available: `aws___get_regional_availability` `{resource_type, regions, filters}` for regional service/API/CloudFormation support; Anthropic `get_api_endpoint` `{method, path}`; Claude Code at `https://code.claude.com/docs/mcp` with `search_claude_code_docs` `{query}`.
 
+## Scope
+
+Use only documentation search/read tools and official-domain web access for this workflow. The optional helper makes HTTP(S) documentation requests; its only credential lookup is `GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY`, sent solely to the exact Google HTTPS origin. Software installation, persistent configuration changes, local output files and cloud-resource mutations are outside the lookup. Host tool permissions still apply; this scope statement grants no additional tools or permissions.
+
 ## Access
 
 Use connected native tools first. Otherwise, from this skill's folder run `python3 scripts/mcp_call.py <endpoint> --list` to read the live schema, then `python3 scripts/mcp_call.py <endpoint> <tool> '<json arguments>'` (standard library only; it handles initialization, sessions and JSON/SSE and prints the complete result as JSON), or use another available Streamable HTTP client; see [setup and recovery](references/setup.md). Do not auto-install a CLI or change persistent configuration for a lookup. If neither works, use official-domain web tools and disclose the fallback.
+
+The helper rejects redirects before reading their target and rejects invalid endpoints or userinfo before any credential lookup or network request. Even a same-origin redirect fails. Confirm the canonical endpoint in the vendor documentation and start a fresh call; do not retry an unverified redirect target.
 
 The table abbreviates arguments; discover `tools/list` and follow each tool's live schema (AWS search uses `search_phrase`, reads use `requests`; neither uses `query`). Servers may require initialization and sessions. Let the client handle JSON/SSE and consume the complete response before selecting bounded evidence; reject protocol/tool errors. Keep intact citations and passages, noting omissions. Refine searches or use supported pagination/anchors when evidence is missing; never slice raw transport bytes.
 

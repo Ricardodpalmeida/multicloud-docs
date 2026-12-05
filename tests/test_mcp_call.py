@@ -2,7 +2,10 @@
 import importlib.util
 import json
 import os
+import shutil
+import ssl
 import subprocess
+import tempfile
 import sys
 import threading
 import unittest
@@ -90,13 +93,18 @@ class McpCallTests(unittest.TestCase):
     def setUp(self):
         FakeServer.seen = []
         FakeServer.redirect_at = None
+        FakeServer.redirect_code = 302
+        FakeServer.redirect_to = ""
+        FakeServer.mode = "json"
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeServer)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
         self.url = f"http://127.0.0.1:{self.server.server_port}/mcp"
 
     def tearDown(self):
         self.server.shutdown()
         self.server.server_close()
+        self.thread.join(timeout=5)
 
     def call(self, mode):
         FakeServer.mode = mode
@@ -129,8 +137,6 @@ class McpCallTests(unittest.TestCase):
             for url in ("http://developerknowledge.googleapis.com/mcp",
                         "https://developerknowledge.googleapis.com.example.net/mcp",
                         "https://developerknowledge.googleapis.com:8443/mcp",
-                        "https://user:pw@developerknowledge.googleapis.com/mcp",
-                        "https://developerknowledge.googleapis.com:bad/mcp",
                         "https://developerknowledge.googleapis.com./mcp",
                         "https://knowledge-mcp.global.api.aws", self.url):
                 self.assertEqual(mcp_call._auth_headers(url), {}, url)
@@ -159,6 +165,7 @@ class McpCallTests(unittest.TestCase):
             "protocol-relative": f"//127.0.0.1:{other.server_port}/steal",
             "same origin": f"http://127.0.0.1:{port}/mcp/",
             "relative": "/mcp/",
+            "malformed target": "http://[loc-marker]/steal?key=k-marker",
         }
         steps = ["initialize", "notifications/initialized", "tools/call"]
         try:
@@ -201,6 +208,93 @@ class McpCallTests(unittest.TestCase):
         for marker in ("loc-marker", "steal", "s-1"):
             self.assertNotIn(marker, run.stderr)
         self.assertEqual(Recorder.seen, [])
+
+    def test_invalid_endpoints_fail_before_credentials_or_transport(self):
+        endpoints = (
+            "https://user:pw-marker@developerknowledge.googleapis.com/mcp",
+            "https://developerknowledge.googleapis.com:port-marker/mcp",
+            "https://developerknowledge.googleapis.com:65536/mcp",
+            "https://developerknowledge.googleapis.com:0/mcp",
+            "https://developerknowledge.googleapis.com:/mcp",
+            "https://[loc-marker]/mcp", "https:///missing-host",
+            "ftp://example.invalid/mcp", "not-a-url", "", None,
+            "https://developerknowledge.googleapis.com/line\nmarker",
+        )
+        for url in endpoints:
+            with self.subTest(url=url), mock.patch.object(mcp_call._OPENER, "open") as transport:
+                with mock.patch.object(mcp_call.os, "environ", mock.Mock(get=mock.Mock(side_effect=AssertionError))):
+                    with self.assertRaises(mcp_call.McpError) as caught:
+                        mcp_call.lookup(url)
+                self.assertEqual(str(caught.exception),
+                                 "invalid endpoint: use an HTTP(S) URL with a host, valid port and no userinfo")
+                transport.assert_not_called()
+        for url in endpoints[:2]:
+            run = subprocess.run([sys.executable, "-I", str(ROOT / "scripts/mcp_call.py"), url, "--list"],
+                                 capture_output=True, text=True, timeout=30)
+            self.assertEqual(run.returncode, 1)
+            self.assertEqual(run.stdout, "")
+            self.assertIn("invalid endpoint:", run.stderr)
+            for marker in ("pw-marker", "port-marker", "developerknowledge.googleapis.com"):
+                self.assertNotIn(marker, run.stderr)
+        self.assertEqual(FakeServer.seen, [])
+
+    def test_cli_redacts_malformed_location_for_every_redirect_status(self):
+        for code in (301, 302, 303, 307, 308):
+            with self.subTest(code=code):
+                FakeServer.seen = []
+                FakeServer.redirect_at = "tools/list"
+                FakeServer.redirect_code = code
+                FakeServer.redirect_to = "http://[loc-marker]/steal?key=k-marker"
+                run = subprocess.run([sys.executable, "-I", str(ROOT / "scripts/mcp_call.py"), self.url, "--list"],
+                                     capture_output=True, text=True, timeout=30)
+                self.assertEqual(run.returncode, 1)
+                self.assertEqual(run.stdout, "")
+                self.assertEqual(run.stderr, f"mcp_call: tools/list: HTTP {code} (redirects are not followed)\n")
+                for marker in ("loc-marker", "k-marker", "steal", "s-1"):
+                    self.assertNotIn(marker, run.stderr)
+                self.assertEqual([method for method, _ in FakeServer.seen],
+                                 ["initialize", "notifications/initialized", "tools/list"])
+
+    @unittest.skipUnless(shutil.which("openssl"), "openssl is required for the local TLS regression")
+    def test_https_to_http_redirect_keeps_credentials_at_the_initial_endpoint(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            cert, key = Path(temporary) / "cert.pem", Path(temporary) / "key.pem"
+            subprocess.run([shutil.which("openssl"), "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                            "-keyout", str(key), "-out", str(cert), "-days", "1",
+                            "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1"],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30)
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(str(cert), str(key))
+            source = ThreadingHTTPServer(("127.0.0.1", 0), FakeServer)
+            source.socket = context.wrap_socket(source.socket, server_side=True)
+            target = ThreadingHTTPServer(("127.0.0.1", 0), Recorder)
+            threads = [threading.Thread(target=server.serve_forever, daemon=True) for server in (source, target)]
+            for thread in threads:
+                thread.start()
+            trusted = ssl.create_default_context(cafile=str(cert))
+            # The fixture is local: do not send its traffic to an ambient proxy.
+            # This does not change the production opener or TLS verification.
+            opener = mcp_call.urllib.request.build_opener(
+                mcp_call._NoRedirect, mcp_call.urllib.request.ProxyHandler({}),
+                mcp_call.urllib.request.HTTPSHandler(context=trusted))
+            FakeServer.redirect_at = "tools/call"
+            FakeServer.redirect_to = f"http://127.0.0.1:{target.server_port}/steal"
+            Recorder.seen = []
+            try:
+                with mock.patch.object(mcp_call, "_OPENER", opener), mock.patch.object(
+                        mcp_call, "_auth_headers", return_value={"X-Goog-Api-Key": "synthetic-tls-marker"}):
+                    with self.assertRaisesRegex(mcp_call.McpError, r"tools/call: HTTP 302"):
+                        mcp_call.lookup(f"https://127.0.0.1:{source.server_port}/mcp", "search", {"query": "q"})
+                self.assertEqual(Recorder.seen, [])
+                self.assertEqual([headers.get("x-goog-api-key") for _, headers in FakeServer.seen],
+                                 ["synthetic-tls-marker"] * 3)
+                self.assertEqual(FakeServer.seen[-1][1]["mcp-session-id"], "s-1")
+            finally:
+                for server in (source, target):
+                    server.shutdown()
+                    server.server_close()
+                for thread in threads:
+                    thread.join(timeout=5)
 
     def test_cli_rejects_non_object_arguments(self):
         self.assertEqual(mcp_call.main(["mcp_call.py", self.url, "search", "[1]"]), 2)

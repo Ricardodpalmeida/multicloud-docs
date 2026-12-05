@@ -94,6 +94,8 @@ Use connected native tools first. Otherwise the bundled `scripts/mcp_call.py` (P
 python3 scripts/mcp_call.py https://knowledge-mcp.global.api.aws aws___search_documentation '{"search_phrase":"Lambda maximum function timeout","limit":3}'
 ```
 
+The helper never follows redirects, including same-origin ones, and rejects malformed endpoints or URL userinfo before making a request. Redirect errors omit the target, key and session ID. Use the vendor-documented canonical endpoint rather than retrying a redirect target. Its only optional credential is the Google key; lookup does not install software, save files, change persistent settings or mutate cloud resources. Host tool permissions remain in force.
+
 An already-installed MCPorter can also make ad-hoc calls without saving a server definition. Discover the schema before calling:
 
 ```bash

@@ -14,7 +14,9 @@ Google's Developer Knowledge server needs an API key for tool calls. Set
 GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY and it is sent only as X-Goog-Api-Key, only
 to https://developerknowledge.googleapis.com (default port, no user info), never
 in the URL or output. Redirects are never followed, so neither the key nor the
-session ID can reach another URL; a redirect is reported as an HTTP error.
+session ID can reach another URL; a redirect is reported as an HTTP error
+without inspecting its target. Invalid endpoint URLs and userinfo are rejected
+before credential access or a network request.
 """
 import json
 import os
@@ -34,10 +36,13 @@ class McpError(Exception):
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    # urllib copies request headers onto the redirected request, to any host.
-    # Returning None makes every 3xx an HTTPError instead.
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+    # Reject before urllib parses Location: malformed targets must not reach
+    # its URL parser or appear in an exception printed by the CLI.
+    def http_error_302(self, req, fp, code, msg, headers):
+        raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
+
+    # The base class binds these aliases separately; override every one.
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
 
 _OPENER = urllib.request.build_opener(_NoRedirect)
@@ -84,14 +89,25 @@ def _result(reply, method):
     return result
 
 
-def _auth_headers(url):
-    parts = urllib.parse.urlsplit(url)
+def _validate_endpoint(url):
+    # Never echo the input: userinfo or a malformed component may be sensitive.
     try:
-        port = parts.port
+        if not isinstance(url, str) or any(ord(char) <= 32 or ord(char) == 127 for char in url):
+            raise ValueError
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port  # validates syntax and range before any network call
+        if (parts.scheme not in ("http", "https") or not parts.hostname
+                or parts.username is not None or parts.password is not None
+                or parts.netloc.endswith(":") or port == 0):
+            raise ValueError
     except ValueError:
-        return {}
-    if (parts.scheme != "https" or parts.hostname not in API_KEYS or port not in (None, 443)
-            or parts.username is not None or parts.password is not None):
+        raise McpError("invalid endpoint: use an HTTP(S) URL with a host, valid port and no userinfo") from None
+    return parts
+
+
+def _auth_headers(url):
+    parts = _validate_endpoint(url)  # before credential access or request construction
+    if parts.scheme != "https" or parts.hostname not in API_KEYS or parts.port not in (None, 443):
         return {}
     header, variable = API_KEYS[parts.hostname]
     key = os.environ.get(variable, "").strip()
