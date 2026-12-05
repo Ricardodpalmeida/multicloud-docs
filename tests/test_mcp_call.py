@@ -138,7 +138,7 @@ class McpCallTests(unittest.TestCase):
                         "https://developerknowledge.googleapis.com.example.net/mcp",
                         "https://developerknowledge.googleapis.com:8443/mcp",
                         "https://developerknowledge.googleapis.com./mcp",
-                        "https://knowledge-mcp.global.api.aws", self.url):
+                        "https://knowledge-mcp.global.api.aws", "http://[::1]:8080/mcp", self.url):
                 self.assertEqual(mcp_call._auth_headers(url), {}, url)
             self.call("json")
         for _, headers in FakeServer.seen:
@@ -216,7 +216,8 @@ class McpCallTests(unittest.TestCase):
             "https://developerknowledge.googleapis.com:65536/mcp",
             "https://developerknowledge.googleapis.com:0/mcp",
             "https://developerknowledge.googleapis.com:/mcp",
-            "https://[loc-marker]/mcp", "https:///missing-host",
+            "https://[loc-marker]/mcp", "https://[127.0.0.1]/mcp",
+            "https://[::1]suffix/mcp", "https:///missing-host",
             "ftp://example.invalid/mcp", "not-a-url", "", None,
             "https://developerknowledge.googleapis.com/line\nmarker",
         )

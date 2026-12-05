@@ -18,6 +18,7 @@ session ID can reach another URL; a redirect is reported as an HTTP error
 without inspecting its target. Invalid endpoint URLs and userinfo are rejected
 before credential access or a network request.
 """
+import ipaddress
 import json
 import os
 import sys
@@ -100,6 +101,15 @@ def _validate_endpoint(url):
                 or parts.username is not None or parts.password is not None
                 or parts.netloc.endswith(":") or port == 0):
             raise ValueError
+        # Python 3.8 urlsplit accepts invalid bracketed hosts that newer
+        # versions reject. Validate them consistently before opening a request.
+        if "[" in parts.netloc or "]" in parts.netloc:
+            if not parts.netloc.startswith("[") or parts.netloc.count("[") != 1 or parts.netloc.count("]") != 1:
+                raise ValueError
+            suffix = parts.netloc.split("]", 1)[1]
+            if suffix and (not suffix.startswith(":") or not suffix[1:].isascii() or not suffix[1:].isdigit()):
+                raise ValueError
+            ipaddress.IPv6Address(parts.hostname)
     except ValueError:
         raise McpError("invalid endpoint: use an HTTP(S) URL with a host, valid port and no userinfo") from None
     return parts
