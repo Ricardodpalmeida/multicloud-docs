@@ -2,6 +2,8 @@
 import importlib.util
 import json
 import os
+import subprocess
+import sys
 import threading
 import unittest
 from unittest import mock
@@ -17,6 +19,8 @@ spec.loader.exec_module(mcp_call)
 class FakeServer(BaseHTTPRequestHandler):
     mode = "json"
     seen = []
+    redirect_at = None  # method that answers with a redirect
+    redirect_code = 302
     redirect_to = ""
 
     def log_message(self, *args):
@@ -25,15 +29,16 @@ class FakeServer(BaseHTTPRequestHandler):
     def do_POST(self):
         message = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         FakeServer.seen.append((message.get("method"), {k.lower(): v for k, v in self.headers.items()}))
+        if message.get("method") == FakeServer.redirect_at:
+            self.send_response(FakeServer.redirect_code)
+            self.send_header("Location", FakeServer.redirect_to)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return None
         if message.get("method") == "initialize":
             return self._reply(message, {"protocolVersion": "2025-03-26", "capabilities": {}}, session="s-1")
         if "id" not in message:
             self.send_response(202)
-            self.end_headers()
-            return None
-        if self.mode == "redirect":
-            self.send_response(302)
-            self.send_header("Location", FakeServer.redirect_to)
             self.end_headers()
             return None
         if self.mode == "http400":
@@ -84,6 +89,7 @@ class Recorder(BaseHTTPRequestHandler):
 class McpCallTests(unittest.TestCase):
     def setUp(self):
         FakeServer.seen = []
+        FakeServer.redirect_at = None
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeServer)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_port}/mcp"
@@ -117,12 +123,15 @@ class McpCallTests(unittest.TestCase):
     def test_api_key_goes_only_to_its_https_host(self):
         google = "https://developerknowledge.googleapis.com/mcp"
         with mock.patch.dict(os.environ, {"GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY": "k-1"}):
-            self.assertEqual(mcp_call._auth_headers(google), {"X-Goog-Api-Key": "k-1"})
+            for url in (google, "https://DeveloperKnowledge.GoogleAPIs.com/mcp",
+                        "https://developerknowledge.googleapis.com:443/mcp"):
+                self.assertEqual(mcp_call._auth_headers(url), {"X-Goog-Api-Key": "k-1"}, url)
             for url in ("http://developerknowledge.googleapis.com/mcp",
                         "https://developerknowledge.googleapis.com.example.net/mcp",
                         "https://developerknowledge.googleapis.com:8443/mcp",
                         "https://user:pw@developerknowledge.googleapis.com/mcp",
                         "https://developerknowledge.googleapis.com:bad/mcp",
+                        "https://developerknowledge.googleapis.com./mcp",
                         "https://knowledge-mcp.global.api.aws", self.url):
                 self.assertEqual(mcp_call._auth_headers(url), {}, url)
             self.call("json")
@@ -136,21 +145,62 @@ class McpCallTests(unittest.TestCase):
             self.call("json")
         self.assertEqual([headers.get("x-goog-api-key") for _, headers in FakeServer.seen], ["k-1"] * 3)
 
-    def test_redirects_are_refused_and_carry_nothing(self):
+    def test_unrelated_endpoints_do_not_read_the_key(self):
+        with mock.patch.object(mcp_call.os, "environ", mock.Mock(get=mock.Mock(side_effect=AssertionError))):
+            self.assertEqual(mcp_call._auth_headers("https://knowledge-mcp.global.api.aws"), {})
+
+    def test_redirects_are_refused_at_every_step_and_reach_nothing(self):
         other = ThreadingHTTPServer(("127.0.0.1", 0), Recorder)
         threading.Thread(target=other.serve_forever, daemon=True).start()
-        Recorder.seen = []
-        FakeServer.redirect_to = f"http://127.0.0.1:{other.server_port}/steal"
+        port = self.server.server_port
+        targets = {
+            "other origin": f"http://127.0.0.1:{other.server_port}/steal",
+            "other host spelling": f"http://localhost:{other.server_port}/steal",
+            "protocol-relative": f"//127.0.0.1:{other.server_port}/steal",
+            "same origin": f"http://127.0.0.1:{port}/mcp/",
+            "relative": "/mcp/",
+        }
+        steps = ["initialize", "notifications/initialized", "tools/call"]
         try:
-            with mock.patch.object(mcp_call, "_auth_headers", return_value={"X-Goog-Api-Key": "k-1"}):
-                with self.assertRaisesRegex(mcp_call.McpError, "HTTP 302 \\(redirects are not followed\\)"):
-                    self.call("redirect")
+            for step in steps:
+                for code in (301, 302, 303, 307, 308):
+                    for kind, location in targets.items():
+                        with self.subTest(step=step, code=code, kind=kind):
+                            FakeServer.seen, Recorder.seen = [], []
+                            FakeServer.redirect_at, FakeServer.redirect_code = step, code
+                            FakeServer.redirect_to = location
+                            with mock.patch.object(mcp_call, "_auth_headers",
+                                                   return_value={"X-Goog-Api-Key": "k-marker"}):
+                                with self.assertRaises(mcp_call.McpError) as caught:
+                                    self.call("json")
+                            message = str(caught.exception)
+                            self.assertEqual(message, f"{step}: HTTP {code} (redirects are not followed)")
+                            self.assertEqual(Recorder.seen, [])
+                            # Nothing after the redirecting step, and no second request to the same origin.
+                            self.assertEqual([m for m, _ in FakeServer.seen], steps[:steps.index(step) + 1])
         finally:
             other.shutdown()
             other.server_close()
+
+    def test_cli_reports_a_redirect_without_location_or_session(self):
+        other = ThreadingHTTPServer(("127.0.0.1", 0), Recorder)
+        threading.Thread(target=other.serve_forever, daemon=True).start()
+        Recorder.seen = []
+        FakeServer.redirect_at = "tools/list"
+        FakeServer.redirect_to = f"http://127.0.0.1:{other.server_port}/steal?token=loc-marker"
+        try:
+            run = subprocess.run([sys.executable, "-I", str(ROOT / "scripts/mcp_call.py"), self.url, "--list"],
+                                 capture_output=True, text=True, timeout=30)
+        finally:
+            other.shutdown()
+            other.server_close()
+        FakeServer.redirect_at = None
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.stdout, "")
+        self.assertIn("HTTP 302 (redirects are not followed)", run.stderr)
+        for marker in ("loc-marker", "steal", "s-1"):
+            self.assertNotIn(marker, run.stderr)
         self.assertEqual(Recorder.seen, [])
-        self.assertEqual([method for method, _ in FakeServer.seen],
-                         ["initialize", "notifications/initialized", "tools/call"])
 
     def test_cli_rejects_non_object_arguments(self):
         self.assertEqual(mcp_call.main(["mcp_call.py", self.url, "search", "[1]"]), 2)

@@ -65,7 +65,7 @@ General programming questions need no lookup, so the skill stays out of them. Qu
 | OpenAI | `developers.openai.com/mcp` | `search_openai_docs` | `fetch_openai_doc` |
 | Anthropic (Claude API) | `platform.claude.com/docs/mcp` | `search_docs` | `get_doc` |
 
-Google supports API keys and authorized OAuth/ADC clients. Without existing authentication, use the relevant product's official documentation: `docs.cloud.google.com`, `firebase.google.com`, `developer.android.com` or `ai.google.dev`, for example. For unlisted vendors, use their official documentation without assuming no MCP server exists. Disclose web fallbacks and access gaps.
+Google supports API keys and authorized OAuth/ADC clients. Without existing authentication, use the relevant product's official documentation: https://docs.cloud.google.com, https://firebase.google.com, https://developer.android.com or https://ai.google.dev, for example. For unlisted vendors, use their official documentation without assuming no MCP server exists. Disclose web fallbacks and access gaps.
 
 ## Install
 

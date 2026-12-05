@@ -33,7 +33,7 @@ Use connected native tools first. Otherwise, from this skill's folder run `pytho
 
 The table abbreviates arguments; discover `tools/list` and follow each tool's live schema (AWS search uses `search_phrase`, reads use `requests`; neither uses `query`). Servers may require initialization and sessions. Let the client handle JSON/SSE and consume the complete response before selecting bounded evidence; reject protocol/tool errors. Keep intact citations and passages, noting omissions. Refine searches or use supported pagination/anchors when evidence is missing; never slice raw transport bytes.
 
-Google: use existing authentication; API keys belong only in `X-Goog-Api-Key`, never URLs. Without it, use the relevant official domain: `docs.cloud.google.com`, `firebase.google.com`, `developer.android.com`, `ai.google.dev`, or the product's own docs. For unlisted vendors, use their official documentation; do not infer server nonexistence.
+Google: use existing authentication; API keys belong only in `X-Goog-Api-Key`, never URLs. Without it, use the relevant official domain: https://docs.cloud.google.com, https://firebase.google.com, https://developer.android.com, https://ai.google.dev, or the product's own docs. For unlisted vendors, use their official documentation; do not infer server nonexistence.
 
 ## Evidence and answer
 

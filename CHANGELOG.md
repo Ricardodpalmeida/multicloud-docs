@@ -2,7 +2,7 @@
 
 ## 1.1.1 (unreleased)
 
-- Security: `scripts/mcp_call.py` no longer follows HTTP redirects. Python's urllib copied every request header, including `X-Goog-Api-Key` and `Mcp-Session-Id`, onto the redirected request, to any host. A redirect is now reported as an HTTP error. The Google key is sent only to the exact origin `https://developerknowledge.googleapis.com` (default port, no user info). Regression tests prove a redirect reaches no other server.
+- Security: `scripts/mcp_call.py` no longer follows HTTP redirects. Python's urllib copied every request header, including `X-Goog-Api-Key` and `Mcp-Session-Id`, onto the redirected request, to any host. A redirect is now reported as an HTTP error. The Google key is sent only to the exact origin `https://developerknowledge.googleapis.com` (default port, no user info). Regression tests cover 301, 302, 303, 307 and 308 at every lifecycle step and to other origins, the same origin and relative targets: the destination is never contacted, no later step runs, and the CLI error names no location or session. An endpoint that redirects, even to itself, now fails; confirm its canonical URL in the vendor's documentation. Google fallback domains are now links.
 
 ## 1.1.0 (2026-12-04)
 
