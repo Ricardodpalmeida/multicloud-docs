@@ -18,4 +18,6 @@ Keep live probes separate from offline CI. Use generic queries only, no account/
 
 For raw HTTP evidence, inspect `Content-Type`, consume complete JSON or SSE, join multiline `data:` fields and match the response ID. Prefer an existing client for initialize/initialized, version/session headers and recovery; direct endpoint acceptance is not a universal compatibility guarantee. Never retain session header values in a report.
 
+For release acceptance, also run the exported package through the offline helper tests and its actual CLI redirect path. The local HTTPS-to-HTTP regression uses the existing `openssl` command to generate an ephemeral test certificate, trusts only that test certificate and keeps hostname verification enabled. Report a skipped TLS check explicitly; no real API key is needed. Temporary test certificates are deleted by the fixture. Verify package bytes against the frozen release commit before any publication.
+
 These are availability/schema probes, not a model-quality benchmark or a guarantee about future server behavior.

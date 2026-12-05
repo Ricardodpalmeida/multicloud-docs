@@ -11,7 +11,9 @@ python3 scripts/mcp_call.py https://knowledge-mcp.global.api.aws --list
 python3 scripts/mcp_call.py https://knowledge-mcp.global.api.aws aws___search_documentation '{"search_phrase":"Lambda maximum function timeout","limit":3}'
 ```
 
-Each run is a fresh session; it does not resume expired ones. Google's server lists tools without a key but refuses tool calls (HTTP 403) without one. If `GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY` is set, the helper sends it as `X-Goog-Api-Key`, only over HTTPS and only to `developerknowledge.googleapis.com`; otherwise use an authenticated client or the official-domain fallback there. Checked live on 2026-12-04 with search, read and `--list` calls against Microsoft, AWS, Cloudflare, OpenAI and Anthropic, and `--list` against Google.
+Malformed URLs/ports, missing hosts, non-HTTP(S) schemes and URL userinfo are rejected before credential access or network activity, with an error that does not quote the input. All redirect statuses are rejected before parsing `Location`, including malformed targets; the target and session/key values are omitted from the error. Default TLS certificate and hostname verification remain enabled.
+
+Each run is a fresh session; it does not resume expired ones. Google's server lists tools without a key but refuses tool calls (HTTP 403) without one. If `GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY` is set, the helper sends it as `X-Goog-Api-Key`, only to `https://developerknowledge.googleapis.com` on the default port; the helper never follows redirects, so the key and session ID cannot reach another URL (a redirect fails as `HTTP 3xx (redirects are not followed)`: confirm the canonical endpoint in the vendor's documentation and start a new call, never retry the redirect target); otherwise use an authenticated client or the official-domain fallback there. Checked live on 2026-12-04 with search, read and `--list` calls against Microsoft, AWS, Cloudflare, OpenAI and Anthropic, and `--list` against Google.
 
 ## Optional client and response handling
 

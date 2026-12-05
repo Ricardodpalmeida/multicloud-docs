@@ -12,8 +12,13 @@ Session IDs are never printed. Nothing is installed or saved.
 
 Google's Developer Knowledge server needs an API key for tool calls. Set
 GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY and it is sent only as X-Goog-Api-Key, only
-over HTTPS and only to that host, never in the URL or output.
+to https://developerknowledge.googleapis.com (default port, no user info), never
+in the URL or output. Redirects are never followed, so neither the key nor the
+session ID can reach another URL; a redirect is reported as an HTTP error
+without inspecting its target. Invalid endpoint URLs and userinfo are rejected
+before credential access or a network request.
 """
+import ipaddress
 import json
 import os
 import sys
@@ -23,12 +28,25 @@ import urllib.request
 
 PROTOCOL = "2025-06-18"
 TIMEOUT_SECONDS = 30
-# Exact host -> (header, environment variable). Keys never go to any other host.
+# Exact HTTPS host -> (header, environment variable). Keys never go to any other origin.
 API_KEYS = {"developerknowledge.googleapis.com": ("X-Goog-Api-Key", "GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY")}
 
 
 class McpError(Exception):
     pass
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    # Reject before urllib parses Location: malformed targets must not reach
+    # its URL parser or appear in an exception printed by the CLI.
+    def http_error_302(self, req, fp, code, msg, headers):
+        raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
+
+    # The base class binds these aliases separately; override every one.
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def _post(url, message, headers):
@@ -40,13 +58,14 @@ def _post(url, message, headers):
         **headers,
     })
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        with _OPENER.open(request, timeout=TIMEOUT_SECONDS) as response:
             body = response.read().decode("utf-8")  # the complete body, never sliced
             kind = response.headers.get("Content-Type", "")
             session = response.headers.get("Mcp-Session-Id")
     except urllib.error.HTTPError as error:
         error.close()
-        raise McpError(f"{message.get('method')}: HTTP {error.code}") from None
+        note = " (redirects are not followed)" if 300 <= error.code < 400 else ""
+        raise McpError(f"{message.get('method')}: HTTP {error.code}{note}") from None
     if "id" not in message:
         return None, session
     if kind.startswith("text/event-stream"):
@@ -71,9 +90,34 @@ def _result(reply, method):
     return result
 
 
+def _validate_endpoint(url):
+    # Never echo the input: userinfo or a malformed component may be sensitive.
+    try:
+        if not isinstance(url, str) or any(ord(char) <= 32 or ord(char) == 127 for char in url):
+            raise ValueError
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port  # validates syntax and range before any network call
+        if (parts.scheme not in ("http", "https") or not parts.hostname
+                or parts.username is not None or parts.password is not None
+                or parts.netloc.endswith(":") or port == 0):
+            raise ValueError
+        # Python 3.8 urlsplit accepts invalid bracketed hosts that newer
+        # versions reject. Validate them consistently before opening a request.
+        if "[" in parts.netloc or "]" in parts.netloc:
+            if not parts.netloc.startswith("[") or parts.netloc.count("[") != 1 or parts.netloc.count("]") != 1:
+                raise ValueError
+            suffix = parts.netloc.split("]", 1)[1]
+            if suffix and (not suffix.startswith(":") or not suffix[1:].isascii() or not suffix[1:].isdigit()):
+                raise ValueError
+            ipaddress.IPv6Address(parts.hostname)
+    except ValueError:
+        raise McpError("invalid endpoint: use an HTTP(S) URL with a host, valid port and no userinfo") from None
+    return parts
+
+
 def _auth_headers(url):
-    parts = urllib.parse.urlsplit(url)
-    if parts.scheme != "https" or parts.hostname not in API_KEYS:
+    parts = _validate_endpoint(url)  # before credential access or request construction
+    if parts.scheme != "https" or parts.hostname not in API_KEYS or parts.port not in (None, 443):
         return {}
     header, variable = API_KEYS[parts.hostname]
     key = os.environ.get(variable, "").strip()

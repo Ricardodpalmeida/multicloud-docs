@@ -65,7 +65,7 @@ General programming questions need no lookup, so the skill stays out of them. Qu
 | OpenAI | `developers.openai.com/mcp` | `search_openai_docs` | `fetch_openai_doc` |
 | Anthropic (Claude API) | `platform.claude.com/docs/mcp` | `search_docs` | `get_doc` |
 
-Google supports API keys and authorized OAuth/ADC clients. Without existing authentication, use the relevant product's official documentation: `docs.cloud.google.com`, `firebase.google.com`, `developer.android.com` or `ai.google.dev`, for example. For unlisted vendors, use their official documentation without assuming no MCP server exists. Disclose web fallbacks and access gaps.
+Google supports API keys and authorized OAuth/ADC clients. Without existing authentication, use the relevant product's official documentation: https://docs.cloud.google.com, https://firebase.google.com, https://developer.android.com or https://ai.google.dev, for example. For unlisted vendors, use their official documentation without assuming no MCP server exists. Disclose web fallbacks and access gaps.
 
 ## Install
 
@@ -93,6 +93,8 @@ Use connected native tools first. Otherwise the bundled `scripts/mcp_call.py` (P
 ```bash
 python3 scripts/mcp_call.py https://knowledge-mcp.global.api.aws aws___search_documentation '{"search_phrase":"Lambda maximum function timeout","limit":3}'
 ```
+
+The helper never follows redirects, including same-origin ones, and rejects malformed endpoints or URL userinfo before making a request. Redirect errors omit the target, key and session ID. Use the vendor-documented canonical endpoint rather than retrying a redirect target. Its only optional credential is the Google key; lookup does not install software, save files, change persistent settings or mutate cloud resources. Host tool permissions remain in force.
 
 An already-installed MCPorter can also make ad-hoc calls without saving a server definition. Discover the schema before calling:
 
