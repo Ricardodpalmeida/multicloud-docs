@@ -4,7 +4,8 @@ permissions:
   contents: read
 jobs:
   docs:
-    runs-on: ubuntu-latest
+    # setup-python provides the documented Python 3.8 minimum on this LTS.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
